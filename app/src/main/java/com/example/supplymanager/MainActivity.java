@@ -99,7 +99,7 @@ public class MainActivity extends AppCompatActivity implements PopupMenu.OnMenuI
         // Записи из базы данных
         notes = database.mainDAO().getAll();
 
-        // Кнопка вывода списка с тремя полосками
+        // Выделение всех списков
         all_highlight.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -135,6 +135,8 @@ public class MainActivity extends AppCompatActivity implements PopupMenu.OnMenuI
         food_list.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                // Сброс фокуса поиска
+                clearSearchAndKeyboard();
                 // Дает команду компоненту DrawerLayout выдвинуть боковое меню (шторку) с левого края экрана
                 main_menu.openDrawer(GravityCompat.START);
                 // Обновляем список через наш новый класс
@@ -183,6 +185,8 @@ public class MainActivity extends AppCompatActivity implements PopupMenu.OnMenuI
             // Метод срабатывает в момент клика по кнопке
             @Override
             public void onClick(View v) {
+                // Сброс фокуса поиска
+                clearSearchAndKeyboard();
                 // Создаем намерение (Intent), которое указывает системе:
                 // "Откуда идем" (MainActivity.this) и "Куда идем" (MainSettings.class)
                 Intent intent_settings = new Intent(MainActivity.this, MainSettings.class);
@@ -306,6 +310,24 @@ public class MainActivity extends AppCompatActivity implements PopupMenu.OnMenuI
             }
     );
 
+    private void clearSearchAndKeyboard() {
+        if (searchView_home != null) {
+            searchView_home.clearFocus();
+        }
+        View currentFocus = getCurrentFocus();
+        if (currentFocus != null) {
+            currentFocus.clearFocus();
+        }
+        android.view.inputmethod.InputMethodManager imm =
+                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            View tokenView = currentFocus != null ? currentFocus : searchView_home;
+            if (tokenView != null) {
+                imm.hideSoftInputFromWindow(tokenView.getWindowToken(), 0);
+            }
+        }
+    }
+
     /**
      * Обрабатывает нажатие системной кнопки отмены назад
      * при открытой шторке
@@ -313,6 +335,13 @@ public class MainActivity extends AppCompatActivity implements PopupMenu.OnMenuI
     @Override
     public void onBackPressed() {
         main_menu = findViewById(R.id.main_menu);
+        // 1. Сначала проверяем, включен ли режим выделения карточек
+        if (isSelectionMode) {
+            // Вызываем ту же логику, что и при нажатии на cancel_button
+            stopSelectionMode();
+            // Обязательно выходим, чтобы приложение не закрылось
+            return;
+        }
         // Проверяем, выдвинута ли шторка слева (GravityCompat.START)
         if (main_menu != null && main_menu.isDrawerOpen(GravityCompat.START)) {
             // Плавно задвигаем её обратно
@@ -326,6 +355,7 @@ public class MainActivity extends AppCompatActivity implements PopupMenu.OnMenuI
     /**
      * Обновление списка данных для выхода или создания новых заметок
      */
+    @SuppressLint("NotifyDataSetChanged")
     private void changeNotes() {
         // Полностью очищаем текущий список заметок в памяти телефона
         notes.clear();
